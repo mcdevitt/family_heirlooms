@@ -175,7 +175,6 @@
       font-size: 0.88rem;
       cursor: pointer;
     }
-    code { background: #eeeae0; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
   </style>
 </head>
 <body>
@@ -192,14 +191,10 @@
   <div id="statusBar" class="status hidden"></div>
 
   <!-- 1. CONNECT SCREEN -->
-  <section id="authView" class="card">
-    <h2 style="margin-top:0;">Connect to Dropbox</h2>
-    <p>Photos and item stories are stored privately in your Dropbox folder (<code>/photos/</code> and <code>/items/</code>).</p>
-    <label for="appKeyInput">Dropbox App Key</label>
-    <input id="appKeyInput" placeholder="Paste your Dropbox App Key here" />
-    <p style="font-size:0.88rem; color:var(--muted);">
-      Make sure this exact Redirect URI is added in your Dropbox App Console:<br/>
-      <code id="redirectUriDisplay"></code>
+  <section id="authView" class="card" style="text-align:center; padding:36px 20px;">
+    <h2 style="margin-top:0;">Welcome to the Family Catalog</h2>
+    <p style="color:var(--muted); max-width:420px; margin:0 auto 20px;">
+      Sign in with Dropbox to view, add, and update photos and stories for your family heirlooms.
     </p>
     <button id="connectBtn">Sign in with Dropbox</button>
   </section>
@@ -266,12 +261,10 @@
 </div>
 
 <script>
-  // Optional: Hardcode your Dropbox App Key here so your parents never have to type it.
-  const HARDCODED_APP_KEY = "";
+  const APP_KEY = "qry1b0326gsf189";
 
   const REDIRECT_URI = window.location.origin + window.location.pathname;
   const STORAGE_KEYS = {
-    appKey: "heirloom_dbx_app_key",
     accessToken: "heirloom_dbx_access_token",
     refreshToken: "heirloom_dbx_refresh_token",
     expiresAt: "heirloom_dbx_expires_at",
@@ -295,10 +288,6 @@
     $("statusBar").classList.add("hidden");
   }
 
-  function getAppKey() {
-    return HARDCODED_APP_KEY || localStorage.getItem(STORAGE_KEYS.appKey) || "";
-  }
-
   // ---------- PKCE OAUTH FOR DROPBOX ----------
   function base64UrlEncode(bytes) {
     return btoa(String.fromCharCode(...bytes))
@@ -308,10 +297,6 @@
   }
 
   async function startDropboxAuth() {
-    const appKey = ($("appKeyInput").value || HARDCODED_APP_KEY).trim();
-    if (!appKey) return showStatus("Please enter your Dropbox App Key first.", true);
-    localStorage.setItem(STORAGE_KEYS.appKey, appKey);
-
     const randomBytes = crypto.getRandomValues(new Uint8Array(64));
     const verifier = base64UrlEncode(randomBytes);
     localStorage.setItem(STORAGE_KEYS.pkceVerifier, verifier);
@@ -320,11 +305,11 @@
     const challenge = base64UrlEncode(new Uint8Array(digest));
 
     const params = new URLSearchParams({
-      client_id: appKey,
+      client_id: APP_KEY,
       response_type: "code",
       code_challenge: challenge,
       code_challenge_method: "S256",
-      token_access_type: "offline", // Requests a refresh token so parents stay logged in
+      token_access_type: "offline",
       redirect_uri: REDIRECT_URI,
     });
 
@@ -338,7 +323,6 @@
 
     showStatus("Completing Dropbox sign-in...");
     const verifier = localStorage.getItem(STORAGE_KEYS.pkceVerifier);
-    const appKey = getAppKey();
 
     const res = await fetch("https://api.dropboxapi.com/oauth2/token", {
       method: "POST",
@@ -346,7 +330,7 @@
       body: new URLSearchParams({
         code,
         grant_type: "authorization_code",
-        client_id: appKey,
+        client_id: APP_KEY,
         code_verifier: verifier,
         redirect_uri: REDIRECT_URI,
       }),
@@ -384,7 +368,7 @@
       body: new URLSearchParams({
         grant_type: "refresh_token",
         refresh_token: refresh,
-        client_id: getAppKey(),
+        client_id: APP_KEY,
       }),
     });
     const data = await res.json();
@@ -442,7 +426,6 @@
     });
 
     if (listRes.status === 409) {
-      // First run: /items folder doesn't exist yet
       items = [];
       renderCatalog();
       hideStatus();
@@ -471,7 +454,6 @@
     if (!missing.length) return;
     const token = await getValidAccessToken();
 
-    // Dropbox batch thumbnail limit is 25 per request
     for (let i = 0; i < missing.length; i += 25) {
       const chunk = missing.slice(i, i + 25);
       const res = await fetch("https://content.dropboxapi.com/2/files/get_thumbnail_batch", {
@@ -528,7 +510,6 @@
     const query = $("searchInput").value.trim().toLowerCase();
     const selectedCollection = $("collectionFilter").value;
 
-    // Populate collection filter + autocomplete suggestions
     const collections = [...new Set(items.map((i) => i.collection).filter(Boolean))].sort();
     $("collectionFilter").innerHTML =
       `<option value="">All Sets / Collections</option>` +
@@ -587,7 +568,6 @@
         $("photoPreview").classList.remove("hidden");
       }
 
-      // Show other items in the same set/collection
       if (item.collection) {
         const siblings = items.filter((i) => i.collection === item.collection && i.id !== item.id);
         if (siblings.length) {
@@ -687,9 +667,6 @@
   });
 
   async function init() {
-    $("redirectUriDisplay").textContent = REDIRECT_URI;
-    $("appKeyInput").value = getAppKey();
-
     try {
       await handleOAuthCallback();
       const token = await getValidAccessToken();
