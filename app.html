@@ -14,6 +14,8 @@
       --accent-hover: #21473c;
       --border: #e2ded5;
       --danger: #b33a3a;
+      --danger-hover: #8f2d2d;
+      --pin: #d9483b;
     }
     * { box-sizing: border-box; }
     body {
@@ -26,16 +28,17 @@
     header {
       background: var(--card);
       border-bottom: 1px solid var(--border);
-      padding: 14px 18px;
+      padding: 12px 16px;
       position: sticky;
       top: 0;
       z-index: 10;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
     }
-    header h1 { margin: 0; font-size: 1.2rem; }
+    header h1 { margin: 0; font-size: 1.15rem; }
     main { max-width: 960px; margin: 0 auto; padding: 18px; }
 
     button {
@@ -43,8 +46,8 @@
       color: #fff;
       border: none;
       border-radius: 8px;
-      padding: 10px 16px;
-      font-size: 1rem;
+      padding: 10px 14px;
+      font-size: 0.96rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -55,6 +58,15 @@
       color: var(--text);
     }
     button.secondary:hover { background: #dfd9cc; }
+    button.danger {
+      background: var(--danger);
+      color: #fff;
+    }
+    button.danger:hover { background: var(--danger-hover); }
+    button.small {
+      padding: 6px 11px;
+      font-size: 0.85rem;
+    }
 
     input, textarea, select {
       width: 100%;
@@ -100,14 +112,26 @@
       overflow: hidden;
       cursor: pointer;
       transition: transform 0.12s ease;
+      position: relative;
     }
     .item-card:hover { transform: translateY(-2px); }
+    .thumb-wrap { position: relative; background: #e9e5dc; height: 170px; }
     .item-thumb {
       width: 100%;
       height: 170px;
       object-fit: cover;
-      background: #e9e5dc;
       display: block;
+    }
+    .photo-count-badge {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(0,0,0,0.68);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
     }
     .item-body { padding: 12px; }
     .item-title { font-weight: 700; margin: 0 0 4px; font-size: 1.05rem; }
@@ -126,31 +150,132 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.5);
+      background: rgba(0,0,0,0.52);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       z-index: 50;
     }
     .modal {
       background: var(--card);
       border-radius: 14px;
-      max-width: 560px;
+      max-width: 600px;
       width: 100%;
       max-height: 92vh;
       overflow-y: auto;
       padding: 20px;
     }
-    .preview-img {
-      width: 100%;
-      max-height: 280px;
-      object-fit: contain;
+
+    /* Photo stage & interactive pins */
+    .photo-stage-outer {
+      margin-top: 10px;
       background: #f0ede6;
-      border-radius: 8px;
-      margin-top: 8px;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
     }
-    .row { display: flex; gap: 10px; align-items: center; }
+    .pin-stage {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      line-height: 0;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .pin-stage img {
+      display: block;
+      max-width: 100%;
+      max-height: 320px;
+      width: auto;
+      height: auto;
+      border-radius: 6px;
+    }
+    .pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2.5px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1;
+    }
+    .pin.current {
+      background: var(--pin);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .pin.sibling {
+      background: rgba(44, 94, 79, 0.88);
+      z-index: 2;
+      cursor: pointer;
+    }
+    .pin.sibling:hover {
+      background: var(--accent);
+      transform: translate(-50%, -50%) scale(1.15);
+    }
+    .pin-hint {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      text-align: left;
+    }
+
+    /* Thumbnail strip for multi-photo */
+    .thumb-strip {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .strip-item {
+      position: relative;
+      flex: 0 0 auto;
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .strip-item.active { border-color: var(--accent); }
+    .strip-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .strip-remove {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.72);
+      color: #fff;
+      border: none;
+      padding: 0;
+      font-size: 13px;
+      line-height: 20px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .between { justify-content: space-between; }
     .hidden { display: none !important; }
     .status {
@@ -162,11 +287,20 @@
       font-size: 0.95rem;
     }
     .status.error { background: #fbeaea; color: var(--danger); }
+    .info-banner {
+      background: #eef4f1;
+      border: 1px solid #cfe0d9;
+      color: var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      margin: 12px 0;
+    }
     .related-list {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 8px;
+      margin-top: 6px;
     }
     .related-chip {
       background: #f0ede6;
@@ -175,15 +309,23 @@
       font-size: 0.88rem;
       cursor: pointer;
     }
+    .related-chip:hover { background: #e3ded2; }
+
+    /* Help modal */
+    .help-list { padding-left: 20px; margin: 12px 0; }
+    .help-list li { margin-bottom: 12px; }
   </style>
 </head>
 <body>
 
 <header>
   <h1>Family Heirloom Catalog</h1>
-  <div id="headerActions" class="row hidden">
-    <button id="refreshBtn" class="secondary">Sync</button>
-    <button id="logoutBtn" class="secondary">Sign Out</button>
+  <div class="row">
+    <button id="helpBtn" class="secondary small">? Help</button>
+    <div id="headerActions" class="row hidden">
+      <button id="refreshBtn" class="secondary small">Sync</button>
+      <button id="logoutBtn" class="secondary small">Sign Out</button>
+    </div>
   </div>
 </header>
 
@@ -223,16 +365,41 @@
   <div class="modal">
     <div class="row between">
       <h2 id="modalTitle" style="margin:0;">Add Heirloom</h2>
-      <button class="secondary" onclick="closeItemModal()">Close</button>
+      <button class="secondary small" onclick="closeItemModal()">Close</button>
     </div>
+
+    <div id="reuseBanner" class="info-banner hidden"></div>
 
     <form id="itemForm">
       <input type="hidden" id="itemId" />
 
-      <label for="photoInput">Photo</label>
-      <input id="photoInput" type="file" accept="image/*" capture="environment" />
-      <div id="compressionInfo" style="font-size:0.85rem; color:var(--muted); margin-top:4px;"></div>
-      <img id="photoPreview" class="preview-img hidden" alt="Heirloom preview" />
+      <label>Photos</label>
+      <div class="row">
+        <button type="button" class="secondary small" onclick="document.getElementById('cameraInput').click()">Take Photo</button>
+        <button type="button" class="secondary small" onclick="document.getElementById('libraryInput').click()">Choose Photo(s)</button>
+        <button type="button" id="logAnotherBtn" class="secondary small hidden">Log another item from this photo</button>
+      </div>
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+      <input id="libraryInput" type="file" accept="image/*" multiple class="hidden" />
+      <div id="compressionInfo" style="font-size:0.85rem; color:var(--muted); margin-top:6px;"></div>
+
+      <div id="photoStageOuter" class="photo-stage-outer hidden">
+        <div id="pinStage" class="pin-stage">
+          <img id="photoPreview" alt="Heirloom preview" />
+          <div id="pinsLayer"></div>
+        </div>
+        <div class="pin-hint">
+          <span>Optional: tap anywhere on the photo to mark this item.</span>
+          <button type="button" id="clearPinBtn" class="secondary small hidden">Clear Pin</button>
+        </div>
+      </div>
+
+      <div id="thumbStrip" class="thumb-strip hidden"></div>
+
+      <div id="samePhotoSection" class="hidden" style="margin-top:12px;">
+        <strong>Other items in this photo:</strong>
+        <div id="samePhotoList" class="related-list"></div>
+      </div>
 
       <label for="titleInput">Item Name *</label>
       <input id="titleInput" required placeholder="e.g., Silver Tea Pot" />
@@ -252,11 +419,36 @@
         <div id="relatedList" class="related-list"></div>
       </div>
 
-      <div class="row between" style="margin-top:20px;">
-        <button type="button" class="secondary" onclick="closeItemModal()">Cancel</button>
-        <button id="saveBtn" type="submit">Save to Dropbox</button>
+      <div class="row between" style="margin-top:22px; padding-top:14px; border-top:1px solid var(--border);">
+        <button type="button" id="deleteBtn" class="danger hidden">Delete Item</button>
+        <div class="row" style="margin-left:auto;">
+          <button type="button" class="secondary" onclick="closeItemModal()">Cancel</button>
+          <button id="saveBtn" type="submit">Save to Dropbox</button>
+        </div>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- 4. HOW TO USE HELP MODAL -->
+<div id="helpModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="row between">
+      <h2 style="margin:0;">How to Use This Catalog</h2>
+      <button class="secondary small" onclick="closeHelpModal()">Close</button>
+    </div>
+    <ol class="help-list">
+      <li><strong>Adding an item:</strong> Tap <strong>+ Add Item</strong>, use <strong>Take Photo</strong> (or <strong>Choose Photo(s)</strong>), give it a quick name, and tap <strong>Save to Dropbox</strong>. You don't need to write the full story right away—you can come back and edit it anytime.</li>
+      <li><strong>Adding extra photos to one item:</strong> Open any item and tap <strong>Take Photo</strong> or <strong>Choose Photo(s)</strong> again to attach close-ups (like a maker's mark, signature, or back view). Tap any thumbnail below the photo to switch views, or tap <strong>×</strong> to remove a photo.</li>
+      <li><strong>Multiple items in one group photo:</strong> Snap one picture of a shelf or tea set, save the first item, then open it and tap <strong>Log another item from this photo</strong>. It reuses the same picture and pre-fills the room and set for you.</li>
+      <li><strong>Marking where an item is in a group photo (optional):</strong> Tap anywhere on the photo to drop a red pin on that specific piece. Green pins show other items already tagged in the same photo—tap a green pin to jump straight to that item.</li>
+      <li><strong>Grouping sets &amp; collections:</strong> Type the same <strong>Set or Collection</strong> name (like <em>Grandma's China</em>) on matching items. They will link together automatically, and you can filter by set at the top of the home screen.</li>
+      <li><strong>Faster stories with your voice:</strong> Tap inside the <strong>Story / Notes</strong> box, then tap the microphone icon on your phone's keyboard to speak the story instead of typing.</li>
+      <li><strong>Editing or deleting:</strong> Tap any item on the main screen to update it, or tap the red <strong>Delete Item</strong> button at the bottom to remove it.</li>
+    </ol>
+    <div style="text-align:right; margin-top:16px;">
+      <button onclick="closeHelpModal()">Got It</button>
+    </div>
   </div>
 </div>
 
@@ -272,8 +464,13 @@
   };
 
   let items = [];
-  let thumbnails = {}; // photoPath -> data URL
-  let pendingCompressedBlob = null;
+  let thumbnails = {}; // photoPath -> data/object URL
+
+  // Modal working state
+  let draftItemId = "";
+  let modalPhotos = []; // [{ path, blob, previewUrl, isNew }]
+  let modalPins = {};   // { [photoPath]: { x, y } }
+  let activePhotoIndex = 0;
 
   const $ = (id) => document.getElementById(id);
 
@@ -286,6 +483,22 @@
   }
   function hideStatus() {
     $("statusBar").classList.add("hidden");
+  }
+  function escapeHtml(str = "") {
+    return String(str).replace(/[&<>"']/g, (m) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+  function normalizeItem(raw) {
+    const photoPaths = Array.isArray(raw.photoPaths)
+      ? raw.photoPaths.filter(Boolean)
+      : (raw.photoPath ? [raw.photoPath] : []);
+    return {
+      ...raw,
+      photoPaths,
+      photoPath: photoPaths[0] || null,
+      pins: raw.pins && typeof raw.pins === "object" ? raw.pins : {},
+    };
   }
 
   // ---------- PKCE OAUTH FOR DROPBOX ----------
@@ -412,11 +625,41 @@
     return res.blob();
   }
 
+  async function dbxDelete(path) {
+    const token = await getValidAccessToken();
+    const res = await fetch("https://api.dropboxapi.com/2/files/delete_v2", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ path }),
+    });
+    if (!res.ok && res.status !== 409) {
+      throw new Error(`Delete failed for ${path}`);
+    }
+  }
+
+  async function cleanupUnusedPhotos(candidatePaths) {
+    const usedPaths = new Set();
+    items.forEach((item) => item.photoPaths.forEach((p) => usedPaths.add(p)));
+    const orphaned = [...new Set(candidatePaths)].filter((p) => p && !usedPaths.has(p));
+    for (const path of orphaned) {
+      try {
+        await dbxDelete(path);
+        delete thumbnails[path];
+      } catch (err) {
+        console.warn("Could not delete orphaned photo:", path, err);
+      }
+    }
+  }
+
   async function loadCatalogFromDropbox() {
     showStatus("Loading catalog from Dropbox...");
     const token = await getValidAccessToken();
 
-    const listRes = await fetch("https://api.dropboxapi.com/2/files/list_folder", {
+    let entries = [];
+    let listRes = await fetch("https://api.dropboxapi.com/2/files/list_folder", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -433,24 +676,41 @@
     }
     if (!listRes.ok) throw new Error("Could not list /items folder.");
 
-    const listData = await listRes.json();
-    const jsonFiles = listData.entries.filter((e) => e[".tag"] === "file" && e.name.endsWith(".json"));
+    let listData = await listRes.json();
+    entries.push(...listData.entries);
 
+    while (listData.has_more) {
+      const contRes = await fetch("https://api.dropboxapi.com/2/files/list_folder/continue", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ cursor: listData.cursor }),
+      });
+      if (!contRes.ok) break;
+      listData = await contRes.json();
+      entries.push(...listData.entries);
+    }
+
+    const jsonFiles = entries.filter((e) => e[".tag"] === "file" && e.name.endsWith(".json"));
     const loaded = await Promise.all(
       jsonFiles.map(async (file) => {
         const blob = await dbxDownloadBlob(file.path_lower);
-        return JSON.parse(await blob.text());
+        return normalizeItem(JSON.parse(await blob.text()));
       })
     );
 
     items = loaded.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    await loadThumbnails(items.map((i) => i.photoPath).filter(Boolean));
+
+    const allPhotoPaths = [...new Set(items.flatMap((i) => i.photoPaths))];
+    await loadThumbnails(allPhotoPaths);
     renderCatalog();
     hideStatus();
   }
 
   async function loadThumbnails(paths) {
-    const missing = paths.filter((p) => !thumbnails[p]);
+    const missing = paths.filter((p) => p && !thumbnails[p]);
     if (!missing.length) return;
     const token = await getValidAccessToken();
 
@@ -466,7 +726,7 @@
           entries: chunk.map((path) => ({
             path,
             format: "jpeg",
-            size: "w480h320",
+            size: "w640h480",
             mode: "bestfit",
           })),
         }),
@@ -529,44 +789,148 @@
 
     $("emptyState").classList.toggle("hidden", items.length > 0);
     $("itemsGrid").innerHTML = filtered
-      .map((item) => `
-        <div class="item-card" onclick="openItemModal('${item.id}')">
-          <img class="item-thumb" src="${thumbnails[item.photoPath] || ""}" alt="${escapeHtml(item.title)}" />
-          <div class="item-body">
-            <div class="item-title">${escapeHtml(item.title)}</div>
-            <div class="item-meta">${escapeHtml(item.room || "No room listed")}</div>
-            ${item.collection ? `<span class="badge">${escapeHtml(item.collection)}</span>` : ""}
+      .map((item) => {
+        const primaryThumb = item.photoPaths[0] ? (thumbnails[item.photoPaths[0]] || "") : "";
+        const extraBadge = item.photoPaths.length > 1
+          ? `<span class="photo-count-badge">${item.photoPaths.length} photos</span>`
+          : "";
+        return `
+          <div class="item-card" onclick="openItemModal('${item.id}')">
+            <div class="thumb-wrap">
+              ${primaryThumb ? `<img class="item-thumb" src="${primaryThumb}" alt="${escapeHtml(item.title)}" />` : ""}
+              ${extraBadge}
+            </div>
+            <div class="item-body">
+              <div class="item-title">${escapeHtml(item.title)}</div>
+              <div class="item-meta">${escapeHtml(item.room || "No room listed")}</div>
+              ${item.collection ? `<span class="badge">${escapeHtml(item.collection)}</span>` : ""}
+            </div>
           </div>
+        `;
+      })
+      .join("");
+  }
+
+  // ---------- MODAL PHOTO & PIN RENDERING ----------
+  function renderModalPhotos() {
+    const hasPhotos = modalPhotos.length > 0;
+    $("photoStageOuter").classList.toggle("hidden", !hasPhotos);
+    $("thumbStrip").classList.toggle("hidden", !hasPhotos);
+
+    if (!hasPhotos) {
+      $("logAnotherBtn").classList.add("hidden");
+      $("samePhotoSection").classList.add("hidden");
+      return;
+    }
+
+    if (activePhotoIndex >= modalPhotos.length) activePhotoIndex = modalPhotos.length - 1;
+    const current = modalPhotos[activePhotoIndex];
+
+    $("photoPreview").src = current.previewUrl;
+
+    // Show "Log another item from this photo" once the active photo is saved in Dropbox
+    $("logAnotherBtn").classList.toggle("hidden", current.isNew);
+
+    // Render pins for the active photo
+    const pinsLayer = $("pinsLayer");
+    pinsLayer.innerHTML = "";
+
+    const currentPin = modalPins[current.path];
+    $("clearPinBtn").classList.toggle("hidden", !currentPin);
+
+    if (currentPin) {
+      const el = document.createElement("div");
+      el.className = "pin current";
+      el.style.left = `${currentPin.x}%`;
+      el.style.top = `${currentPin.y}%`;
+      el.title = "This item";
+      el.textContent = "★";
+      pinsLayer.appendChild(el);
+    }
+
+    // Sibling items sharing this exact photo
+    const photoSiblings = items.filter(
+      (i) => i.id !== draftItemId && i.photoPaths.includes(current.path)
+    );
+
+    photoSiblings.forEach((sib, idx) => {
+      const sibPin = sib.pins && sib.pins[current.path];
+      if (!sibPin) return;
+      const el = document.createElement("div");
+      el.className = "pin sibling";
+      el.style.left = `${sibPin.x}%`;
+      el.style.top = `${sibPin.y}%`;
+      el.title = `Jump to: ${sib.title}`;
+      el.textContent = String(idx + 1);
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openItemModal(sib.id);
+      });
+      pinsLayer.appendChild(el);
+    });
+
+    if (photoSiblings.length) {
+      $("samePhotoSection").classList.remove("hidden");
+      $("samePhotoList").innerHTML = photoSiblings
+        .map((s) => `<span class="related-chip" onclick="openItemModal('${s.id}')">${escapeHtml(s.title)}</span>`)
+        .join("");
+    } else {
+      $("samePhotoSection").classList.add("hidden");
+    }
+
+    // Thumbnail strip
+    $("thumbStrip").innerHTML = modalPhotos
+      .map((p, idx) => `
+        <div class="strip-item ${idx === activePhotoIndex ? "active" : ""}" onclick="selectModalPhoto(${idx})">
+          <img src="${p.previewUrl}" alt="Photo ${idx + 1}" />
+          <button type="button" class="strip-remove" title="Remove photo" onclick="removeModalPhoto(event, ${idx})">×</button>
         </div>
       `)
       .join("");
   }
 
-  function escapeHtml(str = "") {
-    return str.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  function selectModalPhoto(idx) {
+    activePhotoIndex = idx;
+    renderModalPhotos();
   }
 
-  // ---------- MODAL LOGIC ----------
-  async function openItemModal(id = null) {
-    pendingCompressedBlob = null;
-    $("photoInput").value = "";
+  function removeModalPhoto(event, idx) {
+    event.stopPropagation();
+    const removed = modalPhotos.splice(idx, 1)[0];
+    if (removed) delete modalPins[removed.path];
+    if (activePhotoIndex >= modalPhotos.length) {
+      activePhotoIndex = Math.max(0, modalPhotos.length - 1);
+    }
+    renderModalPhotos();
+  }
+
+  // ---------- MODAL OPEN / CLOSE / ACTIONS ----------
+  function openItemModal(id = null, reuseContext = null) {
+    $("cameraInput").value = "";
+    $("libraryInput").value = "";
     $("compressionInfo").textContent = "";
-    $("photoPreview").classList.add("hidden");
+    $("reuseBanner").classList.add("hidden");
     $("relatedSection").classList.add("hidden");
+    activePhotoIndex = 0;
 
     if (id) {
       const item = items.find((i) => i.id === id);
+      draftItemId = item.id;
       $("modalTitle").textContent = "Edit Heirloom";
       $("itemId").value = item.id;
       $("titleInput").value = item.title || "";
       $("roomInput").value = item.room || "";
       $("collectionInput").value = item.collection || "";
       $("storyInput").value = item.story || "";
+      $("deleteBtn").classList.remove("hidden");
 
-      if (thumbnails[item.photoPath]) {
-        $("photoPreview").src = thumbnails[item.photoPath];
-        $("photoPreview").classList.remove("hidden");
-      }
+      modalPhotos = item.photoPaths.map((path) => ({
+        path,
+        blob: null,
+        previewUrl: thumbnails[path] || "",
+        isNew: false,
+      }));
+      modalPins = JSON.parse(JSON.stringify(item.pins || {}));
 
       if (item.collection) {
         const siblings = items.filter((i) => i.collection === item.collection && i.id !== item.id);
@@ -578,11 +942,30 @@
         }
       }
     } else {
+      draftItemId = `item_${Date.now()}`;
       $("modalTitle").textContent = "Add Heirloom";
       $("itemForm").reset();
       $("itemId").value = "";
+      $("deleteBtn").classList.add("hidden");
+      modalPhotos = [];
+      modalPins = {};
+
+      if (reuseContext) {
+        modalPhotos.push({
+          path: reuseContext.photoPath,
+          blob: null,
+          previewUrl: thumbnails[reuseContext.photoPath] || "",
+          isNew: false,
+        });
+        $("roomInput").value = reuseContext.room || "";
+        $("collectionInput").value = reuseContext.collection || "";
+        $("reuseBanner").textContent =
+          `Reusing photo from "${reuseContext.sourceTitle}". Tap anywhere on the photo to mark this piece if you'd like.`;
+        $("reuseBanner").classList.remove("hidden");
+      }
     }
 
+    renderModalPhotos();
     $("itemModalBackdrop").classList.remove("hidden");
   }
 
@@ -590,22 +973,80 @@
     $("itemModalBackdrop").classList.add("hidden");
   }
 
-  $("photoInput").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    $("compressionInfo").textContent = "Compressing photo...";
+  function openHelpModal() {
+    $("helpModalBackdrop").classList.remove("hidden");
+  }
+  function closeHelpModal() {
+    $("helpModalBackdrop").classList.add("hidden");
+  }
+
+  async function handlePhotoFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    $("compressionInfo").textContent = `Compressing ${files.length} photo(s)...`;
+
+    let totalOrig = 0;
+    let totalComp = 0;
+
     try {
-      pendingCompressedBlob = await compressImage(file);
-      const origKB = Math.round(file.size / 1024);
-      const compKB = Math.round(pendingCompressedBlob.size / 1024);
-      $("compressionInfo").textContent = `Compressed: ${origKB} KB → ${compKB} KB`;
-      $("photoPreview").src = URL.createObjectURL(pendingCompressedBlob);
-      $("photoPreview").classList.remove("hidden");
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        totalOrig += file.size;
+        const blob = await compressImage(file);
+        totalComp += blob.size;
+        const path = `/photos/${draftItemId}_${Date.now()}_${i}.jpg`;
+        modalPhotos.push({
+          path,
+          blob,
+          previewUrl: URL.createObjectURL(blob),
+          isNew: true,
+        });
+      }
+      activePhotoIndex = modalPhotos.length - 1;
+      $("compressionInfo").textContent =
+        `Ready: ${Math.round(totalOrig / 1024)} KB → ${Math.round(totalComp / 1024)} KB`;
+      renderModalPhotos();
     } catch (err) {
-      $("compressionInfo").textContent = "Could not compress image.";
+      $("compressionInfo").textContent = "Could not compress one of the images.";
     }
+  }
+
+  $("cameraInput").addEventListener("change", (e) => handlePhotoFiles(e.target.files));
+  $("libraryInput").addEventListener("change", (e) => handlePhotoFiles(e.target.files));
+
+  // Tap on photo to drop or move pin
+  $("photoPreview").addEventListener("click", (e) => {
+    const current = modalPhotos[activePhotoIndex];
+    if (!current) return;
+    const rect = $("photoPreview").getBoundingClientRect();
+    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    modalPins[current.path] = {
+      x: Math.round(x * 10) / 10,
+      y: Math.round(y * 10) / 10,
+    };
+    renderModalPhotos();
   });
 
+  $("clearPinBtn").addEventListener("click", () => {
+    const current = modalPhotos[activePhotoIndex];
+    if (!current) return;
+    delete modalPins[current.path];
+    renderModalPhotos();
+  });
+
+  $("logAnotherBtn").addEventListener("click", () => {
+    const current = modalPhotos[activePhotoIndex];
+    if (!current || current.isNew) return;
+    openItemModal(null, {
+      photoPath: current.path,
+      room: $("roomInput").value.trim(),
+      collection: $("collectionInput").value.trim(),
+      sourceTitle: $("titleInput").value.trim() || "previous item",
+    });
+  });
+
+  // Save item
   $("itemForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const saveBtn = $("saveBtn");
@@ -615,33 +1056,46 @@
     try {
       const existingId = $("itemId").value;
       const existingItem = existingId ? items.find((i) => i.id === existingId) : null;
-      const id = existingId || `item_${Date.now()}`;
-      let photoPath = existingItem ? existingItem.photoPath : null;
+      const oldPhotoPaths = existingItem ? [...existingItem.photoPaths] : [];
 
-      if (pendingCompressedBlob) {
-        photoPath = `/photos/${id}.jpg`;
-        await dbxUpload(photoPath, pendingCompressedBlob);
-        thumbnails[photoPath] = URL.createObjectURL(pendingCompressedBlob);
+      for (const photo of modalPhotos) {
+        if (photo.isNew && photo.blob) {
+          await dbxUpload(photo.path, photo.blob);
+          thumbnails[photo.path] = photo.previewUrl;
+          photo.isNew = false;
+        }
       }
 
-      const record = {
-        id,
+      const finalPhotoPaths = modalPhotos.map((p) => p.path);
+      const cleanPins = {};
+      finalPhotoPaths.forEach((p) => {
+        if (modalPins[p]) cleanPins[p] = modalPins[p];
+      });
+
+      const record = normalizeItem({
+        id: draftItemId,
         title: $("titleInput").value.trim(),
         room: $("roomInput").value.trim(),
         collection: $("collectionInput").value.trim(),
         story: $("storyInput").value.trim(),
-        photoPath,
+        photoPaths: finalPhotoPaths,
+        photoPath: finalPhotoPaths[0] || null,
+        pins: cleanPins,
         createdAt: existingItem ? existingItem.createdAt : new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      };
+      });
 
-      await dbxUpload(`/items/${id}.json`, JSON.stringify(record, null, 2));
+      await dbxUpload(`/items/${record.id}.json`, JSON.stringify(record, null, 2));
 
       if (existingItem) {
-        items = items.map((i) => (i.id === id ? record : i));
+        items = items.map((i) => (i.id === record.id ? record : i));
       } else {
         items.unshift(record);
       }
+
+      // Clean up any photos that were removed from this item and aren't shared elsewhere
+      const removedPaths = oldPhotoPaths.filter((p) => !finalPhotoPaths.includes(p));
+      if (removedPaths.length) await cleanupUnusedPhotos(removedPaths);
 
       renderCatalog();
       closeItemModal();
@@ -655,10 +1109,41 @@
     }
   });
 
+  // Delete item with safe photo cleanup
+  $("deleteBtn").addEventListener("click", async () => {
+    const id = $("itemId").value;
+    const item = items.find((i) => i.id === id);
+    if (!item) return;
+
+    const ok = confirm(`Delete "${item.title}"? This cannot be undone.`);
+    if (!ok) return;
+
+    const deleteBtn = $("deleteBtn");
+    deleteBtn.disabled = true;
+    deleteBtn.textContent = "Deleting...";
+
+    try {
+      await dbxDelete(`/items/${id}.json`);
+      items = items.filter((i) => i.id !== id);
+      await cleanupUnusedPhotos(item.photoPaths);
+
+      renderCatalog();
+      closeItemModal();
+      showStatus(`Deleted "${item.title}".`);
+      setTimeout(hideStatus, 2500);
+    } catch (err) {
+      showStatus(err.message || "Failed to delete item.", true);
+    } finally {
+      deleteBtn.disabled = false;
+      deleteBtn.textContent = "Delete Item";
+    }
+  });
+
   // ---------- EVENTS & BOOT ----------
   $("connectBtn").addEventListener("click", startDropboxAuth);
   $("addItemBtn").addEventListener("click", () => openItemModal());
   $("refreshBtn").addEventListener("click", loadCatalogFromDropbox);
+  $("helpBtn").addEventListener("click", openHelpModal);
   $("searchInput").addEventListener("input", renderCatalog);
   $("collectionFilter").addEventListener("change", renderCatalog);
   $("logoutBtn").addEventListener("click", () => {
