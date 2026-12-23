@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Heirloom Catalog</title>
+  <style>
+    :root {
+      --bg: #f7f5f0;
+      --card: #ffffff;
+      --text: #222222;
+      --muted: #666666;
+      --accent: #2c5e4f;
+      --accent-hover: #21473c;
+      --border: #e2ded5;
+      --danger: #b33a3a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    main { max-width: 960px; margin: 0 auto; padding: 18px; }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary {
+      background: #ece8df;
+      color: var(--text);
+    }
+    button.secondary:hover { background: #dfd9cc; }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 11px 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font-family: inherit;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin: 14px 0 6px;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 600px) {
+      .toolbar { grid-template-columns: 1fr 220px auto; }
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 16px;
+    }
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .item-card:hover { transform: translateY(-2px); }
+    .item-thumb {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      background: #e9e5dc;
+      display: block;
+    }
+    .item-body { padding: 12px; }
+    .item-title { font-weight: 700; margin: 0 0 4px; font-size: 1.05rem; }
+    .item-meta { color: var(--muted); font-size: 0.88rem; }
+    .badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e8f0ed;
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal {
+      background: var(--card);
+      border-radius: 14px;
+      max-width: 560px;
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    .preview-img {
+      width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      background: #f0ede6;
+      border-radius: 8px;
+      margin-top: 8px;
+    }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .between { justify-content: space-between; }
+    .hidden { display: none !important; }
+    .status {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #e8f0ed;
+      color: var(--accent);
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+    }
+    .status.error { background: #fbeaea; color: var(--danger); }
+    .related-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .related-chip {
+      background: #f0ede6;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    code { background: #eeeae0; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Family Heirloom Catalog</h1>
+  <div id="headerActions" class="row hidden">
+    <button id="refreshBtn" class="secondary">Sync</button>
+    <button id="logoutBtn" class="secondary">Sign Out</button>
+  </div>
+</header>
+
+<main>
+  <div id="statusBar" class="status hidden"></div>
+
+  <!-- 1. CONNECT SCREEN -->
+  <section id="authView" class="card">
+    <h2 style="margin-top:0;">Connect to Dropbox</h2>
+    <p>Photos and item stories are stored privately in your Dropbox folder (<code>/photos/</code> and <code>/items/</code>).</p>
+    <label for="appKeyInput">Dropbox App Key</label>
+    <input id="appKeyInput" placeholder="Paste your Dropbox App Key here" />
+    <p style="font-size:0.88rem; color:var(--muted);">
+      Make sure this exact Redirect URI is added in your Dropbox App Console:<br/>
+      <code id="redirectUriDisplay"></code>
+    </p>
+    <button id="connectBtn">Sign in with Dropbox</button>
+  </section>
+
+  <!-- 2. CATALOG SCREEN -->
+  <section id="appView" class="hidden">
+    <div class="toolbar">
+      <input id="searchInput" type="search" placeholder="Search title, room, story, or set..." />
+      <select id="collectionFilter">
+        <option value="">All Sets / Collections</option>
+      </select>
+      <button id="addItemBtn">+ Add Item</button>
+    </div>
+
+    <div id="emptyState" class="card hidden" style="text-align:center; padding:40px 20px;">
+      <p style="font-size:1.1rem; margin:0 0 12px;">No heirlooms logged yet.</p>
+      <button onclick="openItemModal()">Take First Photo</button>
+    </div>
+
+    <div id="itemsGrid" class="grid"></div>
+  </section>
+</main>
+
+<!-- 3. ADD / EDIT ITEM MODAL -->
+<div id="itemModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="row between">
+      <h2 id="modalTitle" style="margin:0;">Add Heirloom</h2>
+      <button class="secondary" onclick="closeItemModal()">Close</button>
+    </div>
+
+    <form id="itemForm">
+      <input type="hidden" id="itemId" />
+
+      <label for="photoInput">Photo</label>
+      <input id="photoInput" type="file" accept="image/*" capture="environment" />
+      <div id="compressionInfo" style="font-size:0.85rem; color:var(--muted); margin-top:4px;"></div>
+      <img id="photoPreview" class="preview-img hidden" alt="Heirloom preview" />
+
+      <label for="titleInput">Item Name *</label>
+      <input id="titleInput" required placeholder="e.g., Silver Tea Pot" />
+
+      <label for="roomInput">Room / Location</label>
+      <input id="roomInput" placeholder="e.g., Dining Room Hutch" />
+
+      <label for="collectionInput">Set or Collection (links matching items together)</label>
+      <input id="collectionInput" list="collectionSuggestions" placeholder="e.g., Grandma's China" />
+      <datalist id="collectionSuggestions"></datalist>
+
+      <label for="storyInput">Story / Notes (tap your phone's mic to dictate)</label>
+      <textarea id="storyInput" rows="4" placeholder="Where did it come from? Who did it belong to?"></textarea>
+
+      <div id="relatedSection" class="hidden" style="margin-top:14px;">
+        <strong>Other items in this set:</strong>
+        <div id="relatedList" class="related-list"></div>
+      </div>
+
+      <div class="row between" style="margin-top:20px;">
+        <button type="button" class="secondary" onclick="closeItemModal()">Cancel</button>
+        <button id="saveBtn" type="submit">Save to Dropbox</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Optional: Hardcode your Dropbox App Key here so your parents never have to type it.
+  const HARDCODED_APP_KEY = "";
+
+  const REDIRECT_URI = window.location.origin + window.location.pathname;
+  const STORAGE_KEYS = {
+    appKey: "heirloom_dbx_app_key",
+    accessToken: "heirloom_dbx_access_token",
+    refreshToken: "heirloom_dbx_refresh_token",
+    expiresAt: "heirloom_dbx_expires_at",
+    pkceVerifier: "heirloom_dbx_pkce_verifier",
+  };
+
+  let items = [];
+  let thumbnails = {}; // photoPath -> data URL
+  let pendingCompressedBlob = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- UI HELPERS ----------
+  function showStatus(msg, isError = false) {
+    const bar = $("statusBar");
+    bar.textContent = msg;
+    bar.className = "status" + (isError ? " error" : "");
+    bar.classList.remove("hidden");
+  }
+  function hideStatus() {
+    $("statusBar").classList.add("hidden");
+  }
+
+  function getAppKey() {
+    return HARDCODED_APP_KEY || localStorage.getItem(STORAGE_KEYS.appKey) || "";
+  }
+
+  // ---------- PKCE OAUTH FOR DROPBOX ----------
+  function base64UrlEncode(bytes) {
+    return btoa(String.fromCharCode(...bytes))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+  }
+
+  async function startDropboxAuth() {
+    const appKey = ($("appKeyInput").value || HARDCODED_APP_KEY).trim();
+    if (!appKey) return showStatus("Please enter your Dropbox App Key first.", true);
+    localStorage.setItem(STORAGE_KEYS.appKey, appKey);
+
+    const randomBytes = crypto.getRandomValues(new Uint8Array(64));
+    const verifier = base64UrlEncode(randomBytes);
+    localStorage.setItem(STORAGE_KEYS.pkceVerifier, verifier);
+
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+    const challenge = base64UrlEncode(new Uint8Array(digest));
+
+    const params = new URLSearchParams({
+      client_id: appKey,
+      response_type: "code",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      token_access_type: "offline", // Requests a refresh token so parents stay logged in
+      redirect_uri: REDIRECT_URI,
+    });
+
+    window.location.href = `https://www.dropbox.com/oauth2/authorize?${params.toString()}`;
+  }
+
+  async function handleOAuthCallback() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    if (!code) return false;
+
+    showStatus("Completing Dropbox sign-in...");
+    const verifier = localStorage.getItem(STORAGE_KEYS.pkceVerifier);
+    const appKey = getAppKey();
+
+    const res = await fetch("https://api.dropboxapi.com/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        grant_type: "authorization_code",
+        client_id: appKey,
+        code_verifier: verifier,
+        redirect_uri: REDIRECT_URI,
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error_description || "Token exchange failed");
+
+    saveTokens(data);
+    localStorage.removeItem(STORAGE_KEYS.pkceVerifier);
+    window.history.replaceState({}, document.title, REDIRECT_URI);
+    return true;
+  }
+
+  function saveTokens(data) {
+    localStorage.setItem(STORAGE_KEYS.accessToken, data.access_token);
+    if (data.refresh_token) {
+      localStorage.setItem(STORAGE_KEYS.refreshToken, data.refresh_token);
+    }
+    const expiresAt = Date.now() + (data.expires_in - 300) * 1000;
+    localStorage.setItem(STORAGE_KEYS.expiresAt, String(expiresAt));
+  }
+
+  async function getValidAccessToken() {
+    const token = localStorage.getItem(STORAGE_KEYS.accessToken);
+    const refresh = localStorage.getItem(STORAGE_KEYS.refreshToken);
+    const expiresAt = Number(localStorage.getItem(STORAGE_KEYS.expiresAt) || 0);
+
+    if (token && Date.now() < expiresAt) return token;
+    if (!refresh) return null;
+
+    const res = await fetch("https://api.dropboxapi.com/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: refresh,
+        client_id: getAppKey(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error("Session expired. Please sign in again.");
+    saveTokens(data);
+    return data.access_token;
+  }
+
+  // ---------- DROPBOX API HELPERS ----------
+  function headerSafeJson(obj) {
+    return JSON.stringify(obj).replace(/[\u007f-\uffff]/g, (c) =>
+      "\\u" + ("0000" + c.charCodeAt(0).toString(16)).slice(-4)
+    );
+  }
+
+  async function dbxUpload(path, bodyBlobOrString) {
+    const token = await getValidAccessToken();
+    const res = await fetch("https://content.dropboxapi.com/2/files/upload", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Dropbox-API-Arg": headerSafeJson({ path, mode: "overwrite", autorename: false, mute: true }),
+        "Content-Type": "application/octet-stream",
+      },
+      body: bodyBlobOrString,
+    });
+    if (!res.ok) throw new Error(`Upload failed for ${path}`);
+    return res.json();
+  }
+
+  async function dbxDownloadBlob(path) {
+    const token = await getValidAccessToken();
+    const res = await fetch("https://content.dropboxapi.com/2/files/download", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Dropbox-API-Arg": headerSafeJson({ path }),
+      },
+    });
+    if (!res.ok) throw new Error(`Download failed for ${path}`);
+    return res.blob();
+  }
+
+  async function loadCatalogFromDropbox() {
+    showStatus("Loading catalog from Dropbox...");
+    const token = await getValidAccessToken();
+
+    const listRes = await fetch("https://api.dropboxapi.com/2/files/list_folder", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ path: "/items" }),
+    });
+
+    if (listRes.status === 409) {
+      // First run: /items folder doesn't exist yet
+      items = [];
+      renderCatalog();
+      hideStatus();
+      return;
+    }
+    if (!listRes.ok) throw new Error("Could not list /items folder.");
+
+    const listData = await listRes.json();
+    const jsonFiles = listData.entries.filter((e) => e[".tag"] === "file" && e.name.endsWith(".json"));
+
+    const loaded = await Promise.all(
+      jsonFiles.map(async (file) => {
+        const blob = await dbxDownloadBlob(file.path_lower);
+        return JSON.parse(await blob.text());
+      })
+    );
+
+    items = loaded.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    await loadThumbnails(items.map((i) => i.photoPath).filter(Boolean));
+    renderCatalog();
+    hideStatus();
+  }
+
+  async function loadThumbnails(paths) {
+    const missing = paths.filter((p) => !thumbnails[p]);
+    if (!missing.length) return;
+    const token = await getValidAccessToken();
+
+    // Dropbox batch thumbnail limit is 25 per request
+    for (let i = 0; i < missing.length; i += 25) {
+      const chunk = missing.slice(i, i + 25);
+      const res = await fetch("https://content.dropboxapi.com/2/files/get_thumbnail_batch", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          entries: chunk.map((path) => ({
+            path,
+            format: "jpeg",
+            size: "w480h320",
+            mode: "bestfit",
+          })),
+        }),
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      data.entries.forEach((entry, idx) => {
+        if (entry[".tag"] === "success" && entry.thumbnail) {
+          thumbnails[chunk[idx]] = `data:image/jpeg;base64,${entry.thumbnail}`;
+        }
+      });
+    }
+  }
+
+  // ---------- CLIENT-SIDE IMAGE COMPRESSION ----------
+  function compressImage(file, maxWidth = 1400, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("Compression failed"))),
+          "image/jpeg",
+          quality
+        );
+      };
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  // ---------- RENDERING & SEARCH ----------
+  function renderCatalog() {
+    const query = $("searchInput").value.trim().toLowerCase();
+    const selectedCollection = $("collectionFilter").value;
+
+    // Populate collection filter + autocomplete suggestions
+    const collections = [...new Set(items.map((i) => i.collection).filter(Boolean))].sort();
+    $("collectionFilter").innerHTML =
+      `<option value="">All Sets / Collections</option>` +
+      collections.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    $("collectionFilter").value = selectedCollection;
+
+    $("collectionSuggestions").innerHTML = collections
+      .map((c) => `<option value="${escapeHtml(c)}"></option>`)
+      .join("");
+
+    const filtered = items.filter((item) => {
+      if (selectedCollection && item.collection !== selectedCollection) return false;
+      if (!query) return true;
+      const haystack = `${item.title} ${item.room} ${item.collection} ${item.story}`.toLowerCase();
+      return haystack.includes(query);
+    });
+
+    $("emptyState").classList.toggle("hidden", items.length > 0);
+    $("itemsGrid").innerHTML = filtered
+      .map((item) => `
+        <div class="item-card" onclick="openItemModal('${item.id}')">
+          <img class="item-thumb" src="${thumbnails[item.photoPath] || ""}" alt="${escapeHtml(item.title)}" />
+          <div class="item-body">
+            <div class="item-title">${escapeHtml(item.title)}</div>
+            <div class="item-meta">${escapeHtml(item.room || "No room listed")}</div>
+            ${item.collection ? `<span class="badge">${escapeHtml(item.collection)}</span>` : ""}
+          </div>
+        </div>
+      `)
+      .join("");
+  }
+
+  function escapeHtml(str = "") {
+    return str.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  // ---------- MODAL LOGIC ----------
+  async function openItemModal(id = null) {
+    pendingCompressedBlob = null;
+    $("photoInput").value = "";
+    $("compressionInfo").textContent = "";
+    $("photoPreview").classList.add("hidden");
+    $("relatedSection").classList.add("hidden");
+
+    if (id) {
+      const item = items.find((i) => i.id === id);
+      $("modalTitle").textContent = "Edit Heirloom";
+      $("itemId").value = item.id;
+      $("titleInput").value = item.title || "";
+      $("roomInput").value = item.room || "";
+      $("collectionInput").value = item.collection || "";
+      $("storyInput").value = item.story || "";
+
+      if (thumbnails[item.photoPath]) {
+        $("photoPreview").src = thumbnails[item.photoPath];
+        $("photoPreview").classList.remove("hidden");
+      }
+
+      // Show other items in the same set/collection
+      if (item.collection) {
+        const siblings = items.filter((i) => i.collection === item.collection && i.id !== item.id);
+        if (siblings.length) {
+          $("relatedSection").classList.remove("hidden");
+          $("relatedList").innerHTML = siblings
+            .map((s) => `<span class="related-chip" onclick="openItemModal('${s.id}')">${escapeHtml(s.title)}</span>`)
+            .join("");
+        }
+      }
+    } else {
+      $("modalTitle").textContent = "Add Heirloom";
+      $("itemForm").reset();
+      $("itemId").value = "";
+    }
+
+    $("itemModalBackdrop").classList.remove("hidden");
+  }
+
+  function closeItemModal() {
+    $("itemModalBackdrop").classList.add("hidden");
+  }
+
+  $("photoInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $("compressionInfo").textContent = "Compressing photo...";
+    try {
+      pendingCompressedBlob = await compressImage(file);
+      const origKB = Math.round(file.size / 1024);
+      const compKB = Math.round(pendingCompressedBlob.size / 1024);
+      $("compressionInfo").textContent = `Compressed: ${origKB} KB → ${compKB} KB`;
+      $("photoPreview").src = URL.createObjectURL(pendingCompressedBlob);
+      $("photoPreview").classList.remove("hidden");
+    } catch (err) {
+      $("compressionInfo").textContent = "Could not compress image.";
+    }
+  });
+
+  $("itemForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const saveBtn = $("saveBtn");
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving...";
+
+    try {
+      const existingId = $("itemId").value;
+      const existingItem = existingId ? items.find((i) => i.id === existingId) : null;
+      const id = existingId || `item_${Date.now()}`;
+      let photoPath = existingItem ? existingItem.photoPath : null;
+
+      if (pendingCompressedBlob) {
+        photoPath = `/photos/${id}.jpg`;
+        await dbxUpload(photoPath, pendingCompressedBlob);
+        thumbnails[photoPath] = URL.createObjectURL(pendingCompressedBlob);
+      }
+
+      const record = {
+        id,
+        title: $("titleInput").value.trim(),
+        room: $("roomInput").value.trim(),
+        collection: $("collectionInput").value.trim(),
+        story: $("storyInput").value.trim(),
+        photoPath,
+        createdAt: existingItem ? existingItem.createdAt : new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await dbxUpload(`/items/${id}.json`, JSON.stringify(record, null, 2));
+
+      if (existingItem) {
+        items = items.map((i) => (i.id === id ? record : i));
+      } else {
+        items.unshift(record);
+      }
+
+      renderCatalog();
+      closeItemModal();
+      showStatus(`Saved "${record.title}" to Dropbox.`);
+      setTimeout(hideStatus, 2500);
+    } catch (err) {
+      showStatus(err.message || "Failed to save item.", true);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save to Dropbox";
+    }
+  });
+
+  // ---------- EVENTS & BOOT ----------
+  $("connectBtn").addEventListener("click", startDropboxAuth);
+  $("addItemBtn").addEventListener("click", () => openItemModal());
+  $("refreshBtn").addEventListener("click", loadCatalogFromDropbox);
+  $("searchInput").addEventListener("input", renderCatalog);
+  $("collectionFilter").addEventListener("change", renderCatalog);
+  $("logoutBtn").addEventListener("click", () => {
+    Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+    window.location.reload();
+  });
+
+  async function init() {
+    $("redirectUriDisplay").textContent = REDIRECT_URI;
+    $("appKeyInput").value = getAppKey();
+
+    try {
+      await handleOAuthCallback();
+      const token = await getValidAccessToken();
+      if (token) {
+        $("authView").classList.add("hidden");
+        $("appView").classList.remove("hidden");
+        $("headerActions").classList.remove("hidden");
+        await loadCatalogFromDropbox();
+      }
+    } catch (err) {
+      showStatus(err.message, true);
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>
