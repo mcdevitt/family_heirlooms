@@ -39,6 +39,10 @@
       flex-wrap: wrap;
     }
     header h1 { margin: 0; font-size: 1.15rem; }
+    .sync-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
     main { max-width: 960px; margin: 0 auto; padding: 18px; }
 
     button {
@@ -343,7 +347,8 @@
   <div class="row">
     <button id="helpBtn" class="secondary small">? Help</button>
     <div id="headerActions" class="row hidden">
-      <button id="refreshBtn" class="secondary small">Sync</button>
+      <span id="syncStatusText" class="sync-label">Auto-sync on</span>
+      <button id="refreshBtn" class="secondary small" title="Sync now">Sync</button>
       <button id="logoutBtn" class="secondary small">Sign Out</button>
     </div>
   </div>
@@ -474,6 +479,7 @@
       <li><strong>Value &amp; next-in-line notes:</strong> Use <strong>Approx. Financial / Insurance Value</strong> for rough dollar estimates or appraisal notes, and <strong>If Andrew doesn't want it</strong> to note who else should receive the piece.</li>
       <li><strong>Grouping &amp; renaming sets:</strong> Type the same <strong>Set or Collection</strong> name (like <em>Grandma's China</em>) on matching items to link them together. To rename a set—or merge two similar names—select that set in the dropdown at the top and tap <strong>Rename Set</strong>.</li>
       <li><strong>Faster stories with your voice:</strong> Tap inside the <strong>Story / Sentimental Value</strong> box, then tap the microphone icon on your phone's keyboard to speak the story instead of typing.</li>
+      <li><strong>Automatic syncing:</strong> The catalog refreshes automatically when you open it, return to the app, or reconnect to Wi-Fi/cellular. The <strong>Sync</strong> button is only there as a manual retry if needed.</li>
       <li><strong>Editing or deleting:</strong> Tap any item on the main screen to update it, or tap the red <strong>Delete Item</strong> button at the bottom to remove it.</li>
     </ol>
     <div style="text-align:right; margin-top:16px;">
@@ -496,6 +502,10 @@
   let items = [];
   let thumbnails = {}; // photoPath -> data/object URL
 
+  // Auto-sync state (no offline outbox)
+  let syncInFlight = null;
+  let lastSyncAt = 0;
+
   // Modal working state
   let draftItemId = "";
   let modalPhotos = []; // [{ path, blob, previewUrl, isNew }]
@@ -513,6 +523,12 @@
   }
   function hideStatus() {
     $("statusBar").classList.add("hidden");
+  }
+  function setSyncLabel(text) {
+    $("syncStatusText").textContent = text;
+  }
+  function formatClock(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
   function escapeHtml(str = "") {
     return String(str).replace(/[&<>"']/g, (m) => ({
@@ -686,12 +702,13 @@
     }
   }
 
-  async function loadCatalogFromDropbox() {
-    showStatus("Loading catalog from Dropbox...");
+  async function loadCatalogFromDropbox({ quiet = false } = {}) {
+    if (!quiet) showStatus("Loading catalog from Dropbox...");
+    setSyncLabel("Syncing...");
     const token = await getValidAccessToken();
 
     let entries = [];
-    let listRes = await fetch("https://api.dropboxapi.com/2/files/list_folder", {
+    const listRes = await fetch("https://api.dropboxapi.com/2/files/list_folder", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -703,7 +720,9 @@
     if (listRes.status === 409) {
       items = [];
       renderCatalog();
-      hideStatus();
+      lastSyncAt = Date.now();
+      setSyncLabel(`Synced ${formatClock(lastSyncAt)}`);
+      if (!quiet) hideStatus();
       return;
     }
     if (!listRes.ok) throw new Error("Could not list /items folder.");
@@ -738,7 +757,36 @@
     const allPhotoPaths = [...new Set(items.flatMap((i) => i.photoPaths))];
     await loadThumbnails(allPhotoPaths);
     renderCatalog();
-    hideStatus();
+    lastSyncAt = Date.now();
+    setSyncLabel(`Synced ${formatClock(lastSyncAt)}`);
+    if (!quiet) hideStatus();
+  }
+
+  async function autoSync({ force = false, minGapMs = 45000 } = {}) {
+    if (!localStorage.getItem(STORAGE_KEYS.refreshToken) && !localStorage.getItem(STORAGE_KEYS.accessToken)) {
+      return;
+    }
+    if (syncInFlight) return syncInFlight;
+    if (!force && Date.now() - lastSyncAt < minGapMs) return;
+
+    if (!navigator.onLine) {
+      setSyncLabel("Offline");
+      if (force) showStatus("You're offline. Reconnect to sync with Dropbox.", true);
+      return;
+    }
+
+    syncInFlight = (async () => {
+      try {
+        await loadCatalogFromDropbox({ quiet: !force });
+      } catch (err) {
+        setSyncLabel("Sync failed");
+        if (force) showStatus(err.message || "Sync failed.", true);
+      } finally {
+        syncInFlight = null;
+      }
+    })();
+
+    return syncInFlight;
   }
 
   async function loadThumbnails(paths) {
@@ -894,6 +942,8 @@
       }
 
       renderCatalog(newName);
+      lastSyncAt = Date.now();
+      setSyncLabel(`Synced ${formatClock(lastSyncAt)}`);
       showStatus(
         newName
           ? `Renamed "${oldName}" to "${newName}" across ${countLabel}.`
@@ -1199,6 +1249,8 @@
 
       renderCatalog();
       closeItemModal();
+      lastSyncAt = Date.now();
+      setSyncLabel(`Synced ${formatClock(lastSyncAt)}`);
       showStatus(`Saved "${record.title}" to Dropbox.`);
       setTimeout(hideStatus, 2500);
     } catch (err) {
@@ -1229,6 +1281,8 @@
 
       renderCatalog();
       closeItemModal();
+      lastSyncAt = Date.now();
+      setSyncLabel(`Synced ${formatClock(lastSyncAt)}`);
       showStatus(`Deleted "${item.title}".`);
       setTimeout(hideStatus, 2500);
     } catch (err) {
@@ -1242,7 +1296,7 @@
   // ---------- EVENTS & BOOT ----------
   $("connectBtn").addEventListener("click", startDropboxAuth);
   $("addItemBtn").addEventListener("click", () => openItemModal());
-  $("refreshBtn").addEventListener("click", loadCatalogFromDropbox);
+  $("refreshBtn").addEventListener("click", () => autoSync({ force: true, minGapMs: 0 }));
   $("helpBtn").addEventListener("click", openHelpModal);
   $("searchInput").addEventListener("input", () => renderCatalog());
   $("collectionFilter").addEventListener("change", () => renderCatalog());
@@ -1250,6 +1304,18 @@
   $("logoutBtn").addEventListener("click", () => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     window.location.reload();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      autoSync();
+    }
+  });
+  window.addEventListener("online", () => {
+    autoSync({ force: true, minGapMs: 0 });
+  });
+  window.addEventListener("offline", () => {
+    setSyncLabel("Offline");
   });
 
   async function init() {
@@ -1260,7 +1326,7 @@
         $("authView").classList.add("hidden");
         $("appView").classList.remove("hidden");
         $("headerActions").classList.remove("hidden");
-        await loadCatalogFromDropbox();
+        await autoSync({ force: true, minGapMs: 0 });
       }
     } catch (err) {
       showStatus(err.message, true);
