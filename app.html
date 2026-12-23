@@ -92,12 +92,32 @@
     }
     .toolbar {
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: 1fr;
       gap: 10px;
       margin-bottom: 16px;
     }
-    @media (min-width: 600px) {
-      .toolbar { grid-template-columns: 1fr 220px auto; }
+    .collection-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .collection-controls select {
+      flex: 1;
+      min-width: 0;
+    }
+    .collection-controls button {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 11px 12px;
+    }
+    @media (min-width: 680px) {
+      .toolbar {
+        grid-template-columns: 1fr auto auto;
+        align-items: center;
+      }
+      .collection-controls select {
+        min-width: 200px;
+      }
     }
 
     .grid {
@@ -345,9 +365,12 @@
   <section id="appView" class="hidden">
     <div class="toolbar">
       <input id="searchInput" type="search" placeholder="Search title, room, set, value, or recipient..." />
-      <select id="collectionFilter">
-        <option value="">All Sets / Collections</option>
-      </select>
+      <div class="collection-controls">
+        <select id="collectionFilter">
+          <option value="">All Sets / Collections</option>
+        </select>
+        <button id="renameSetBtn" type="button" class="secondary small hidden">Rename Set</button>
+      </div>
       <button id="addItemBtn">+ Add Item</button>
     </div>
 
@@ -408,14 +431,14 @@
       <input id="roomInput" placeholder="e.g., Dining Room Hutch" />
 
       <label for="collectionInput">Set or Collection (links matching items together)</label>
-      <input id="collectionInput" list="collectionSuggestions" placeholder="e.g., McDevitt China" />
+      <input id="collectionInput" list="collectionSuggestions" placeholder="e.g., Grandma's China" />
       <datalist id="collectionSuggestions"></datalist>
 
       <label for="financialValueInput">Approx. Financial / Insurance Value</label>
       <input id="financialValueInput" placeholder="e.g., ~$500, Appraised at $2,000, or Sentimental only" />
 
       <label for="backupRecipientInput">If Andrew doesn't want it, who should it go to?</label>
-      <input id="backupRecipientInput" placeholder="e.g., Cousins, or donate to xyz" />
+      <input id="backupRecipientInput" placeholder="e.g., Aunt Mary, Cousin Sarah, or donate to museum" />
 
       <label for="storyInput">Story / Sentimental Value (tap your phone's mic to dictate)</label>
       <textarea id="storyInput" rows="4" placeholder="Where did it come from? Who did it belong to?"></textarea>
@@ -449,7 +472,7 @@
       <li><strong>Multiple items in one group photo:</strong> Snap one picture of a shelf or tea set, save the first item, then open it and tap <strong>Log another item from this photo</strong>. It reuses the same picture and pre-fills the room and set for you.</li>
       <li><strong>Marking where an item is in a group photo (optional):</strong> Tap anywhere on the photo to drop a red pin on that specific piece. Green pins show other items already tagged in the same photo—tap a green pin to jump straight to that item.</li>
       <li><strong>Value &amp; next-in-line notes:</strong> Use <strong>Approx. Financial / Insurance Value</strong> for rough dollar estimates or appraisal notes, and <strong>If Andrew doesn't want it</strong> to note who else should receive the piece.</li>
-      <li><strong>Grouping sets &amp; collections:</strong> Type the same <strong>Set or Collection</strong> name (like <em>Grandma's China</em>) on matching items. They will link together automatically, and you can filter by set at the top of the home screen.</li>
+      <li><strong>Grouping &amp; renaming sets:</strong> Type the same <strong>Set or Collection</strong> name (like <em>Grandma's China</em>) on matching items to link them together. To rename a set—or merge two similar names—select that set in the dropdown at the top and tap <strong>Rename Set</strong>.</li>
       <li><strong>Faster stories with your voice:</strong> Tap inside the <strong>Story / Sentimental Value</strong> box, then tap the microphone icon on your phone's keyboard to speak the story instead of typing.</li>
       <li><strong>Editing or deleting:</strong> Tap any item on the main screen to update it, or tap the red <strong>Delete Item</strong> button at the bottom to remove it.</li>
     </ol>
@@ -774,23 +797,28 @@
     });
   }
 
-  // ---------- RENDERING & SEARCH ----------
-  function renderCatalog() {
+  // ---------- RENDERING, SEARCH & RENAME SET ----------
+  function renderCatalog(selectedOverride = null) {
     const query = $("searchInput").value.trim().toLowerCase();
-    const selectedCollection = $("collectionFilter").value;
+    const desiredCollection = selectedOverride !== null ? selectedOverride : $("collectionFilter").value;
 
-    const collections = [...new Set(items.map((i) => i.collection).filter(Boolean))].sort();
+    const collections = [...new Set(items.map((i) => i.collection).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+
     $("collectionFilter").innerHTML =
       `<option value="">All Sets / Collections</option>` +
       collections.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    $("collectionFilter").value = selectedCollection;
+
+    const activeCollection = collections.includes(desiredCollection) ? desiredCollection : "";
+    $("collectionFilter").value = activeCollection;
+    $("renameSetBtn").classList.toggle("hidden", !activeCollection);
 
     $("collectionSuggestions").innerHTML = collections
       .map((c) => `<option value="${escapeHtml(c)}"></option>`)
       .join("");
 
     const filtered = items.filter((item) => {
-      if (selectedCollection && item.collection !== selectedCollection) return false;
+      if (activeCollection && item.collection !== activeCollection) return false;
       if (!query) return true;
       const haystack = `${item.title} ${item.room} ${item.collection} ${item.financialValue} ${item.backupRecipient} ${item.story}`.toLowerCase();
       return haystack.includes(query);
@@ -820,6 +848,69 @@
         `;
       })
       .join("");
+  }
+
+  async function renameSelectedSet() {
+    const oldName = $("collectionFilter").value;
+    if (!oldName) return;
+
+    const affected = items.filter((i) => i.collection === oldName);
+    if (!affected.length) return;
+
+    const countLabel = `${affected.length} item${affected.length === 1 ? "" : "s"}`;
+    const rawNewName = prompt(
+      `Rename set "${oldName}" (${countLabel}) to:\n\nTip: enter an existing set name to merge them, or leave blank to remove the set label.`,
+      oldName
+    );
+    if (rawNewName === null) return;
+
+    const newName = rawNewName.trim();
+    if (newName === oldName) return;
+
+    if (newName === "") {
+      if (!confirm(`Remove the set/collection label "${oldName}" from ${countLabel}?`)) return;
+    } else if (items.some((i) => i.collection === newName)) {
+      if (!confirm(`A set named "${newName}" already exists. Merge ${countLabel} from "${oldName}" into "${newName}"?`)) return;
+    }
+
+    const renameBtn = $("renameSetBtn");
+    const filterEl = $("collectionFilter");
+    renameBtn.disabled = true;
+    filterEl.disabled = true;
+    renameBtn.textContent = "Renaming...";
+
+    let updatedCount = 0;
+    try {
+      for (const item of affected) {
+        updatedCount++;
+        showStatus(`Updating set (${updatedCount}/${affected.length})...`);
+        const updated = normalizeItem({
+          ...item,
+          collection: newName,
+          updatedAt: new Date().toISOString(),
+        });
+        await dbxUpload(`/items/${updated.id}.json`, JSON.stringify(updated, null, 2));
+        items = items.map((i) => (i.id === updated.id ? updated : i));
+      }
+
+      renderCatalog(newName);
+      showStatus(
+        newName
+          ? `Renamed "${oldName}" to "${newName}" across ${countLabel}.`
+          : `Removed set label "${oldName}" from ${countLabel}.`
+      );
+      setTimeout(hideStatus, 3000);
+    } catch (err) {
+      renderCatalog(oldName);
+      showStatus(
+        `Updated ${updatedCount - 1} of ${affected.length} items before an error occurred: ${err.message}`,
+        true
+      );
+    } finally {
+      renameBtn.disabled = false;
+      filterEl.disabled = false;
+      renameBtn.textContent = "Rename Set";
+    }
   }
 
   // ---------- MODAL PHOTO & PIN RENDERING ----------
@@ -1153,8 +1244,9 @@
   $("addItemBtn").addEventListener("click", () => openItemModal());
   $("refreshBtn").addEventListener("click", loadCatalogFromDropbox);
   $("helpBtn").addEventListener("click", openHelpModal);
-  $("searchInput").addEventListener("input", renderCatalog);
-  $("collectionFilter").addEventListener("change", renderCatalog);
+  $("searchInput").addEventListener("input", () => renderCatalog());
+  $("collectionFilter").addEventListener("change", () => renderCatalog());
+  $("renameSetBtn").addEventListener("click", renameSelectedSet);
   $("logoutBtn").addEventListener("click", () => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     window.location.reload();
