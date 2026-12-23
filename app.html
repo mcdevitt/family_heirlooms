@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Family Heirloom Catalog</title>
+  <title>McDevitt Family Heirloom Catalog</title>
   <style>
     :root {
       --bg: #f7f5f0;
@@ -319,7 +319,7 @@
 <body>
 
 <header>
-  <h1>Family Heirloom Catalog</h1>
+  <h1>McDevitt Family Catalog</h1>
   <div class="row">
     <button id="helpBtn" class="secondary small">? Help</button>
     <div id="headerActions" class="row hidden">
@@ -344,7 +344,7 @@
   <!-- 2. CATALOG SCREEN -->
   <section id="appView" class="hidden">
     <div class="toolbar">
-      <input id="searchInput" type="search" placeholder="Search title, room, story, or set..." />
+      <input id="searchInput" type="search" placeholder="Search title, room, set, value, or recipient..." />
       <select id="collectionFilter">
         <option value="">All Sets / Collections</option>
       </select>
@@ -411,7 +411,13 @@
       <input id="collectionInput" list="collectionSuggestions" placeholder="e.g., Grandma's China" />
       <datalist id="collectionSuggestions"></datalist>
 
-      <label for="storyInput">Story / Notes (tap your phone's mic to dictate)</label>
+      <label for="financialValueInput">Approx. Financial / Insurance Value</label>
+      <input id="financialValueInput" placeholder="e.g., ~$500, Appraised at $2,000, or Sentimental only" />
+
+      <label for="backupRecipientInput">If Andrew doesn't want it, who should it go to?</label>
+      <input id="backupRecipientInput" placeholder="e.g., Aunt Mary, Cousin Sarah, or donate to museum" />
+
+      <label for="storyInput">Story / Sentimental Value (tap your phone's mic to dictate)</label>
       <textarea id="storyInput" rows="4" placeholder="Where did it come from? Who did it belong to?"></textarea>
 
       <div id="relatedSection" class="hidden" style="margin-top:14px;">
@@ -438,12 +444,13 @@
       <button class="secondary small" onclick="closeHelpModal()">Close</button>
     </div>
     <ol class="help-list">
-      <li><strong>Adding an item:</strong> Tap <strong>+ Add Item</strong>, use <strong>Take Photo</strong> (or <strong>Choose Photo(s)</strong>), give it a quick name, and tap <strong>Save to Dropbox</strong>. You don't need to write the full story right away—you can come back and edit it anytime.</li>
+      <li><strong>Adding an item:</strong> Tap <strong>+ Add Item</strong>, use <strong>Take Photo</strong> (or <strong>Choose Photo(s)</strong>), give it a quick name, and tap <strong>Save to Dropbox</strong>. You don't need to fill everything out right away—you can come back and edit it anytime.</li>
       <li><strong>Adding extra photos to one item:</strong> Open any item and tap <strong>Take Photo</strong> or <strong>Choose Photo(s)</strong> again to attach close-ups (like a maker's mark, signature, or back view). Tap any thumbnail below the photo to switch views, or tap <strong>×</strong> to remove a photo.</li>
       <li><strong>Multiple items in one group photo:</strong> Snap one picture of a shelf or tea set, save the first item, then open it and tap <strong>Log another item from this photo</strong>. It reuses the same picture and pre-fills the room and set for you.</li>
       <li><strong>Marking where an item is in a group photo (optional):</strong> Tap anywhere on the photo to drop a red pin on that specific piece. Green pins show other items already tagged in the same photo—tap a green pin to jump straight to that item.</li>
+      <li><strong>Value &amp; next-in-line notes:</strong> Use <strong>Approx. Financial / Insurance Value</strong> for rough dollar estimates or appraisal notes, and <strong>If Andrew doesn't want it</strong> to note who else should receive the piece.</li>
       <li><strong>Grouping sets &amp; collections:</strong> Type the same <strong>Set or Collection</strong> name (like <em>Grandma's China</em>) on matching items. They will link together automatically, and you can filter by set at the top of the home screen.</li>
-      <li><strong>Faster stories with your voice:</strong> Tap inside the <strong>Story / Notes</strong> box, then tap the microphone icon on your phone's keyboard to speak the story instead of typing.</li>
+      <li><strong>Faster stories with your voice:</strong> Tap inside the <strong>Story / Sentimental Value</strong> box, then tap the microphone icon on your phone's keyboard to speak the story instead of typing.</li>
       <li><strong>Editing or deleting:</strong> Tap any item on the main screen to update it, or tap the red <strong>Delete Item</strong> button at the bottom to remove it.</li>
     </ol>
     <div style="text-align:right; margin-top:16px;">
@@ -495,6 +502,8 @@
       : (raw.photoPath ? [raw.photoPath] : []);
     return {
       ...raw,
+      financialValue: raw.financialValue || "",
+      backupRecipient: raw.backupRecipient || "",
       photoPaths,
       photoPath: photoPaths[0] || null,
       pins: raw.pins && typeof raw.pins === "object" ? raw.pins : {},
@@ -783,7 +792,7 @@
     const filtered = items.filter((item) => {
       if (selectedCollection && item.collection !== selectedCollection) return false;
       if (!query) return true;
-      const haystack = `${item.title} ${item.room} ${item.collection} ${item.story}`.toLowerCase();
+      const haystack = `${item.title} ${item.room} ${item.collection} ${item.financialValue} ${item.backupRecipient} ${item.story}`.toLowerCase();
       return haystack.includes(query);
     });
 
@@ -794,6 +803,8 @@
         const extraBadge = item.photoPaths.length > 1
           ? `<span class="photo-count-badge">${item.photoPaths.length} photos</span>`
           : "";
+        const metaParts = [item.room || "No room listed"];
+        if (item.financialValue) metaParts.push(item.financialValue);
         return `
           <div class="item-card" onclick="openItemModal('${item.id}')">
             <div class="thumb-wrap">
@@ -802,7 +813,7 @@
             </div>
             <div class="item-body">
               <div class="item-title">${escapeHtml(item.title)}</div>
-              <div class="item-meta">${escapeHtml(item.room || "No room listed")}</div>
+              <div class="item-meta">${escapeHtml(metaParts.join(" • "))}</div>
               ${item.collection ? `<span class="badge">${escapeHtml(item.collection)}</span>` : ""}
             </div>
           </div>
@@ -827,11 +838,8 @@
     const current = modalPhotos[activePhotoIndex];
 
     $("photoPreview").src = current.previewUrl;
-
-    // Show "Log another item from this photo" once the active photo is saved in Dropbox
     $("logAnotherBtn").classList.toggle("hidden", current.isNew);
 
-    // Render pins for the active photo
     const pinsLayer = $("pinsLayer");
     pinsLayer.innerHTML = "";
 
@@ -848,7 +856,6 @@
       pinsLayer.appendChild(el);
     }
 
-    // Sibling items sharing this exact photo
     const photoSiblings = items.filter(
       (i) => i.id !== draftItemId && i.photoPaths.includes(current.path)
     );
@@ -878,7 +885,6 @@
       $("samePhotoSection").classList.add("hidden");
     }
 
-    // Thumbnail strip
     $("thumbStrip").innerHTML = modalPhotos
       .map((p, idx) => `
         <div class="strip-item ${idx === activePhotoIndex ? "active" : ""}" onclick="selectModalPhoto(${idx})">
@@ -921,6 +927,8 @@
       $("titleInput").value = item.title || "";
       $("roomInput").value = item.room || "";
       $("collectionInput").value = item.collection || "";
+      $("financialValueInput").value = item.financialValue || "";
+      $("backupRecipientInput").value = item.backupRecipient || "";
       $("storyInput").value = item.story || "";
       $("deleteBtn").classList.remove("hidden");
 
@@ -1077,6 +1085,8 @@
         title: $("titleInput").value.trim(),
         room: $("roomInput").value.trim(),
         collection: $("collectionInput").value.trim(),
+        financialValue: $("financialValueInput").value.trim(),
+        backupRecipient: $("backupRecipientInput").value.trim(),
         story: $("storyInput").value.trim(),
         photoPaths: finalPhotoPaths,
         photoPath: finalPhotoPaths[0] || null,
@@ -1093,7 +1103,6 @@
         items.unshift(record);
       }
 
-      // Clean up any photos that were removed from this item and aren't shared elsewhere
       const removedPaths = oldPhotoPaths.filter((p) => !finalPhotoPaths.includes(p));
       if (removedPaths.length) await cleanupUnusedPhotos(removedPaths);
 
