@@ -15,6 +15,8 @@
       --border: #e2ded5;
       --danger: #b33a3a;
       --danger-hover: #8f2d2d;
+      --warn: #9a6700;
+      --warn-bg: #fdf4dc;
       --pin: #d9483b;
     }
     * { box-sizing: border-box; }
@@ -94,6 +96,53 @@
       border-radius: 12px;
       padding: 18px;
     }
+
+    /* Mode switcher */
+    .mode-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .mode-pill {
+      background: #ece8df;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .mode-pill.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .review-banner {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .review-stats {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.86rem;
+    }
+    .stat-chip {
+      background: #f2efe8;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-weight: 600;
+    }
+
     .toolbar {
       display: grid;
       grid-template-columns: 1fr;
@@ -114,13 +163,13 @@
       white-space: nowrap;
       padding: 11px 12px;
     }
-    @media (min-width: 680px) {
+    @media (min-width: 760px) {
       .toolbar {
-        grid-template-columns: 1fr auto auto;
+        grid-template-columns: 1fr auto auto auto;
         align-items: center;
       }
       .collection-controls select {
-        min-width: 200px;
+        min-width: 185px;
       }
     }
 
@@ -160,15 +209,64 @@
     .item-body { padding: 12px; }
     .item-title { font-weight: 700; margin: 0 0 4px; font-size: 1.05rem; }
     .item-meta { color: var(--muted); font-size: 0.88rem; }
+    .badge-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     .badge {
       display: inline-block;
-      margin-top: 8px;
       padding: 2px 8px;
       border-radius: 999px;
       background: #e8f0ed;
       color: var(--accent);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
+    }
+    .badge.want { background: #dff0e8; color: #1d5b3f; }
+    .badge.maybe { background: var(--warn-bg); color: var(--warn); }
+    .badge.pass { background: #f6e4e4; color: var(--danger); }
+    .badge.unreviewed { background: #efece6; color: var(--muted); }
+
+    /* Segmented review buttons */
+    .review-box {
+      background: #f9f8f4;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 14px;
+    }
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .seg-btn {
+      background: #fff;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      padding: 9px 10px;
+      font-size: 0.9rem;
+    }
+    .seg-btn.active-want {
+      background: #1d5b3f;
+      border-color: #1d5b3f;
+      color: #fff;
+    }
+    .seg-btn.active-maybe {
+      background: var(--warn);
+      border-color: var(--warn);
+      color: #fff;
+    }
+    .seg-btn.active-pass {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    .backup-callout {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: #fbeaea;
+      color: var(--danger);
+      font-size: 0.88rem;
     }
 
     .modal-backdrop {
@@ -368,6 +466,20 @@
 
   <!-- 2. CATALOG SCREEN -->
   <section id="appView" class="hidden">
+    <div class="mode-bar" role="tablist" aria-label="App mode">
+      <button id="catalogModeBtn" type="button" class="mode-pill active">Catalog</button>
+      <button id="reviewModeBtn" type="button" class="mode-pill">Review Mode</button>
+    </div>
+
+    <div id="reviewBanner" class="review-banner hidden">
+      <div>
+        <div style="font-weight:700;">Andrew's Review Mode</div>
+        <div class="item-meta">Note: space is currently constrained for all items—mark what you'd want if plans ever change.</div>
+        <div id="reviewStats" class="review-stats" style="margin-top:8px;"></div>
+      </div>
+      <button id="nextUnreviewedBtn" type="button" class="secondary small">Next Unreviewed</button>
+    </div>
+
     <div class="toolbar">
       <input id="searchInput" type="search" placeholder="Search title, room, set, value, or recipient..." />
       <div class="collection-controls">
@@ -376,6 +488,13 @@
         </select>
         <button id="renameSetBtn" type="button" class="secondary small hidden">Rename Set</button>
       </div>
+      <select id="reviewFilter" class="hidden" aria-label="Filter by review status">
+        <option value="">All Review Statuses</option>
+        <option value="unreviewed">Unreviewed</option>
+        <option value="want">Want</option>
+        <option value="maybe">Not sure</option>
+        <option value="pass">Don't want</option>
+      </select>
       <button id="addItemBtn">+ Add Item</button>
     </div>
 
@@ -448,6 +567,22 @@
       <label for="storyInput">Story / Sentimental Value (tap your phone's mic to dictate)</label>
       <textarea id="storyInput" rows="4" placeholder="Where did it come from? Who did it belong to?"></textarea>
 
+      <details id="reviewSection" class="review-box">
+        <summary style="font-weight:700; cursor:pointer;">Andrew's Review (Want / Not Sure / Don't Want)</summary>
+        <div class="seg-group" role="group" aria-label="Andrew's interest">
+          <button type="button" class="seg-btn" data-decision="want">Want</button>
+          <button type="button" class="seg-btn" data-decision="maybe">Not sure</button>
+          <button type="button" class="seg-btn" data-decision="pass">Don't want</button>
+        </div>
+        <div class="row between" style="margin-top:8px;">
+          <span id="reviewMetaLabel" class="item-meta">Status: Unreviewed</span>
+          <button type="button" id="clearDecisionBtn" class="secondary small">Clear</button>
+        </div>
+        <div id="backupCallout" class="backup-callout hidden"></div>
+        <label for="reviewNotesInput" style="margin-top:10px;">Review Notes</label>
+        <textarea id="reviewNotesInput" rows="2" placeholder="Optional: dimensions to check, storage thoughts, etc."></textarea>
+      </details>
+
       <div id="relatedSection" class="hidden" style="margin-top:14px;">
         <strong>Other items in this set:</strong>
         <div id="relatedList" class="related-list"></div>
@@ -472,15 +607,13 @@
       <button class="secondary small" onclick="closeHelpModal()">Close</button>
     </div>
     <ol class="help-list">
-      <li><strong>Adding an item:</strong> Tap <strong>+ Add Item</strong>, use <strong>Take Photo</strong> (or <strong>Choose Photo(s)</strong>), give it a quick name, and tap <strong>Save to Dropbox</strong>. You don't need to fill everything out right away—you can come back and edit it anytime.</li>
-      <li><strong>Adding extra photos to one item:</strong> Open any item and tap <strong>Take Photo</strong> or <strong>Choose Photo(s)</strong> again to attach close-ups (like a maker's mark, signature, or back view). Tap any thumbnail below the photo to switch views, or tap <strong>×</strong> to remove a photo.</li>
-      <li><strong>Multiple items in one group photo:</strong> Snap one picture of a shelf or tea set, save the first item, then open it and tap <strong>Log another item from this photo</strong>. It reuses the same picture and pre-fills the room and set for you.</li>
-      <li><strong>Marking where an item is in a group photo (optional):</strong> Tap anywhere on the photo to drop a red pin on that specific piece. Green pins show other items already tagged in the same photo—tap a green pin to jump straight to that item.</li>
-      <li><strong>Value &amp; next-in-line notes:</strong> Use <strong>Approx. Financial / Insurance Value</strong> for rough dollar estimates or appraisal notes, and <strong>If Andrew doesn't want it</strong> to note who else should receive the piece.</li>
-      <li><strong>Grouping &amp; renaming sets:</strong> Type the same <strong>Set or Collection</strong> name (like <em>Grandma's China</em>) on matching items to link them together. To rename a set—or merge two similar names—select that set in the dropdown at the top and tap <strong>Rename Set</strong>.</li>
-      <li><strong>Faster stories with your voice:</strong> Tap inside the <strong>Story / Sentimental Value</strong> box, then tap the microphone icon on your phone's keyboard to speak the story instead of typing.</li>
-      <li><strong>Automatic syncing:</strong> The catalog refreshes automatically when you open it, return to the app, or reconnect to Wi-Fi/cellular. The <strong>Sync</strong> button is only there as a manual retry if needed.</li>
-      <li><strong>Editing or deleting:</strong> Tap any item on the main screen to update it, or tap the red <strong>Delete Item</strong> button at the bottom to remove it.</li>
+      <li><strong>Adding an item:</strong> Tap <strong>+ Add Item</strong>, use <strong>Take Photo</strong> (or <strong>Choose Photo(s)</strong>), give it a quick name, and tap <strong>Save to Dropbox</strong>.</li>
+      <li><strong>Adding extra photos:</strong> Open any item and attach close-ups; tap thumbnails to switch or <strong>×</strong> to remove.</li>
+      <li><strong>Multiple items in one photo:</strong> Tap <strong>Log another item from this photo</strong>, or tap on the photo to drop a red pin (green pins jump to other items in the same photo).</li>
+      <li><strong>Value &amp; backup recipient:</strong> Record rough insurance/financial value and who should receive the item if Andrew doesn't want it.</li>
+      <li><strong>Grouping &amp; renaming sets:</strong> Filter by set at the top and tap <strong>Rename Set</strong> to batch-rename or merge matching names.</li>
+      <li><strong>Review Mode:</strong> Switch to <strong>Review Mode</strong> at the top to filter by review status, jump to <strong>Next Unreviewed</strong>, and mark <strong>Want</strong>, <strong>Not sure</strong>, or <strong>Don't want</strong>.</li>
+      <li><strong>Automatic syncing:</strong> Refreshes on open, tab/app return, and reconnect; <strong>Sync</strong> is a manual retry fallback.</li>
     </ol>
     <div style="text-align:right; margin-top:16px;">
       <button onclick="closeHelpModal()">Got It</button>
@@ -502,12 +635,17 @@
   let items = [];
   let thumbnails = {}; // photoPath -> data/object URL
 
+  // View mode state
+  let appMode = "catalog"; // "catalog" | "review"
+
   // Auto-sync state (no offline outbox)
   let syncInFlight = null;
   let lastSyncAt = 0;
 
   // Modal working state
   let draftItemId = "";
+  let modalOpenedUpdatedAt = "";
+  let modalDecision = "unreviewed"; // "unreviewed" | "want" | "maybe" | "pass"
   let modalPhotos = []; // [{ path, blob, previewUrl, isNew }]
   let modalPins = {};   // { [photoPath]: { x, y } }
   let activePhotoIndex = 0;
@@ -535,10 +673,22 @@
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[m]));
   }
+  function normalizeDecision(val) {
+    return ["want", "maybe", "pass"].includes(val) ? val : "unreviewed";
+  }
+  function decisionLabel(val) {
+    return {
+      want: "Want",
+      maybe: "Not sure",
+      pass: "Don't want",
+      unreviewed: "Unreviewed",
+    }[normalizeDecision(val)];
+  }
   function normalizeItem(raw) {
     const photoPaths = Array.isArray(raw.photoPaths)
       ? raw.photoPaths.filter(Boolean)
       : (raw.photoPath ? [raw.photoPath] : []);
+    const review = raw.review && typeof raw.review === "object" ? raw.review : {};
     return {
       ...raw,
       financialValue: raw.financialValue || "",
@@ -546,6 +696,11 @@
       photoPaths,
       photoPath: photoPaths[0] || null,
       pins: raw.pins && typeof raw.pins === "object" ? raw.pins : {},
+      review: {
+        decision: normalizeDecision(review.decision),
+        notes: review.notes || "",
+        reviewedAt: review.reviewedAt || "",
+      },
     };
   }
 
@@ -845,10 +1000,56 @@
     });
   }
 
+  // ---------- MODE & REVIEW HELPERS ----------
+  function setMode(mode) {
+    appMode = mode;
+    const isReview = mode === "review";
+    $("catalogModeBtn").classList.toggle("active", !isReview);
+    $("reviewModeBtn").classList.toggle("active", isReview);
+    $("reviewBanner").classList.toggle("hidden", !isReview);
+    $("reviewFilter").classList.toggle("hidden", !isReview);
+    if (!isReview) $("reviewFilter").value = "";
+    renderCatalog();
+  }
+
+  function renderReviewStats() {
+    const counts = { unreviewed: 0, want: 0, maybe: 0, pass: 0 };
+    items.forEach((item) => {
+      counts[normalizeDecision(item.review?.decision)]++;
+    });
+    $("reviewStats").innerHTML = `
+      <span class="stat-chip">Unreviewed: ${counts.unreviewed}</span>
+      <span class="stat-chip">Want: ${counts.want}</span>
+      <span class="stat-chip">Not sure: ${counts.maybe}</span>
+      <span class="stat-chip">Don't want: ${counts.pass}</span>
+    `;
+  }
+
+  function updateReviewButtonsUI() {
+    document.querySelectorAll(".seg-btn[data-decision]").forEach((btn) => {
+      const d = btn.dataset.decision;
+      btn.classList.remove("active-want", "active-maybe", "active-pass");
+      if (modalDecision === d) {
+        btn.classList.add(`active-${d}`);
+      }
+    });
+    $("reviewMetaLabel").textContent = `Status: ${decisionLabel(modalDecision)}`;
+    const backup = $("backupRecipientInput").value.trim();
+    if (modalDecision === "pass") {
+      $("backupCallout").textContent = backup
+        ? `Backup recipient on file: ${backup}`
+        : "No backup recipient listed yet—consider adding one above.";
+      $("backupCallout").classList.remove("hidden");
+    } else {
+      $("backupCallout").classList.add("hidden");
+    }
+  }
+
   // ---------- RENDERING, SEARCH & RENAME SET ----------
   function renderCatalog(selectedOverride = null) {
     const query = $("searchInput").value.trim().toLowerCase();
     const desiredCollection = selectedOverride !== null ? selectedOverride : $("collectionFilter").value;
+    const reviewFilter = appMode === "review" ? $("reviewFilter").value : "";
 
     const collections = [...new Set(items.map((i) => i.collection).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
@@ -865,10 +1066,14 @@
       .map((c) => `<option value="${escapeHtml(c)}"></option>`)
       .join("");
 
+    renderReviewStats();
+
     const filtered = items.filter((item) => {
       if (activeCollection && item.collection !== activeCollection) return false;
+      const decision = normalizeDecision(item.review?.decision);
+      if (reviewFilter && decision !== reviewFilter) return false;
       if (!query) return true;
-      const haystack = `${item.title} ${item.room} ${item.collection} ${item.financialValue} ${item.backupRecipient} ${item.story}`.toLowerCase();
+      const haystack = `${item.title} ${item.room} ${item.collection} ${item.financialValue} ${item.backupRecipient} ${item.story} ${item.review?.notes || ""}`.toLowerCase();
       return haystack.includes(query);
     });
 
@@ -881,6 +1086,8 @@
           : "";
         const metaParts = [item.room || "No room listed"];
         if (item.financialValue) metaParts.push(item.financialValue);
+        const decision = normalizeDecision(item.review?.decision);
+        const showReviewBadge = appMode === "review" || decision !== "unreviewed";
         return `
           <div class="item-card" onclick="openItemModal('${item.id}')">
             <div class="thumb-wrap">
@@ -890,7 +1097,10 @@
             <div class="item-body">
               <div class="item-title">${escapeHtml(item.title)}</div>
               <div class="item-meta">${escapeHtml(metaParts.join(" • "))}</div>
-              ${item.collection ? `<span class="badge">${escapeHtml(item.collection)}</span>` : ""}
+              <div class="badge-row">
+                ${item.collection ? `<span class="badge">${escapeHtml(item.collection)}</span>` : ""}
+                ${showReviewBadge ? `<span class="badge ${decision}">${escapeHtml(decisionLabel(decision))}</span>` : ""}
+              </div>
             </div>
           </div>
         `;
@@ -1062,7 +1272,9 @@
 
     if (id) {
       const item = items.find((i) => i.id === id);
+      if (!item) return;
       draftItemId = item.id;
+      modalOpenedUpdatedAt = item.updatedAt || "";
       $("modalTitle").textContent = "Edit Heirloom";
       $("itemId").value = item.id;
       $("titleInput").value = item.title || "";
@@ -1072,6 +1284,10 @@
       $("backupRecipientInput").value = item.backupRecipient || "";
       $("storyInput").value = item.story || "";
       $("deleteBtn").classList.remove("hidden");
+
+      modalDecision = normalizeDecision(item.review?.decision);
+      $("reviewNotesInput").value = item.review?.notes || "";
+      $("reviewSection").open = appMode === "review" || modalDecision !== "unreviewed";
 
       modalPhotos = item.photoPaths.map((path) => ({
         path,
@@ -1092,10 +1308,14 @@
       }
     } else {
       draftItemId = `item_${Date.now()}`;
+      modalOpenedUpdatedAt = "";
       $("modalTitle").textContent = "Add Heirloom";
       $("itemForm").reset();
       $("itemId").value = "";
       $("deleteBtn").classList.add("hidden");
+      modalDecision = "unreviewed";
+      $("reviewNotesInput").value = "";
+      $("reviewSection").open = false;
       modalPhotos = [];
       modalPins = {};
 
@@ -1114,6 +1334,7 @@
       }
     }
 
+    updateReviewButtonsUI();
     renderModalPhotos();
     $("itemModalBackdrop").classList.remove("hidden");
   }
@@ -1195,7 +1416,19 @@
     });
   });
 
-  // Save item
+  document.querySelectorAll(".seg-btn[data-decision]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      modalDecision = btn.dataset.decision;
+      updateReviewButtonsUI();
+    });
+  });
+  $("clearDecisionBtn").addEventListener("click", () => {
+    modalDecision = "unreviewed";
+    updateReviewButtonsUI();
+  });
+  $("backupRecipientInput").addEventListener("input", updateReviewButtonsUI);
+
+  // Save item (with updatedAt conflict guard)
   $("itemForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const saveBtn = $("saveBtn");
@@ -1205,6 +1438,14 @@
     try {
       const existingId = $("itemId").value;
       const existingItem = existingId ? items.find((i) => i.id === existingId) : null;
+
+      if (existingItem && modalOpenedUpdatedAt && existingItem.updatedAt && existingItem.updatedAt !== modalOpenedUpdatedAt) {
+        const proceed = confirm(
+          "This item was updated in Dropbox while you had it open. Save your changes anyway and overwrite the newer version?"
+        );
+        if (!proceed) return;
+      }
+
       const oldPhotoPaths = existingItem ? [...existingItem.photoPaths] : [];
 
       for (const photo of modalPhotos) {
@@ -1221,6 +1462,15 @@
         if (modalPins[p]) cleanPins[p] = modalPins[p];
       });
 
+      const prevDecision = existingItem ? normalizeDecision(existingItem.review?.decision) : "unreviewed";
+      const reviewNotes = $("reviewNotesInput").value.trim();
+      const reviewedAt =
+        modalDecision !== "unreviewed" || reviewNotes
+          ? (modalDecision !== prevDecision || !existingItem?.review?.reviewedAt
+              ? new Date().toISOString()
+              : existingItem.review.reviewedAt)
+          : "";
+
       const record = normalizeItem({
         id: draftItemId,
         title: $("titleInput").value.trim(),
@@ -1232,6 +1482,11 @@
         photoPaths: finalPhotoPaths,
         photoPath: finalPhotoPaths[0] || null,
         pins: cleanPins,
+        review: {
+          decision: modalDecision,
+          notes: reviewNotes,
+          reviewedAt,
+        },
         createdAt: existingItem ? existingItem.createdAt : new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
@@ -1295,11 +1550,23 @@
 
   // ---------- EVENTS & BOOT ----------
   $("connectBtn").addEventListener("click", startDropboxAuth);
+  $("catalogModeBtn").addEventListener("click", () => setMode("catalog"));
+  $("reviewModeBtn").addEventListener("click", () => setMode("review"));
+  $("nextUnreviewedBtn").addEventListener("click", () => {
+    const next = items.find((i) => normalizeDecision(i.review?.decision) === "unreviewed");
+    if (next) {
+      openItemModal(next.id);
+    } else {
+      showStatus("All items have been reviewed!");
+      setTimeout(hideStatus, 2500);
+    }
+  });
   $("addItemBtn").addEventListener("click", () => openItemModal());
   $("refreshBtn").addEventListener("click", () => autoSync({ force: true, minGapMs: 0 }));
   $("helpBtn").addEventListener("click", openHelpModal);
   $("searchInput").addEventListener("input", () => renderCatalog());
   $("collectionFilter").addEventListener("change", () => renderCatalog());
+  $("reviewFilter").addEventListener("change", () => renderCatalog());
   $("renameSetBtn").addEventListener("click", renameSelectedSet);
   $("logoutBtn").addEventListener("click", () => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
